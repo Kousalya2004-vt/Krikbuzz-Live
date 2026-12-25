@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Data
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Env & editors
+.env
+.env.*
+.DS_Store

@@ -121,6 +121,8 @@ class RedisBus:
             self.task.cancel()
             try:
                 await self.task
+            except asyncio.CancelledError:
+                pass
             except Exception:
                 pass
         if self.pubsub is not None:

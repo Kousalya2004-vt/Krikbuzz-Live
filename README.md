@@ -206,7 +206,7 @@ Status is based on the automated tests below and on manual API checks.
 | M6a | AI: one commentary line per ball, from ball data only, never blocks the feed | Done | `simulator.py`, `ai.py` commentary + number check | unit: commentary grounding and number guardrail; e2e: ball arrives before LLM update |
 | M6b | AI: Ask the match from stored data, no invented numbers, refuses what data cannot answer | Done | `stats.build_facts()`, `ai.py` ask | unit + e2e: grounded answers and refusal |
 | M7 | Product quality: mobile UI, loading, empty and error states, keyboard and screen-reader basics | Done | `App.css`, all pages and panels | Manual check; not covered by automated tests |
-| G1 | Scale WebSocket hub with Redis pub/sub | Code included, not tested live | `hub.py` `RedisBus` (needs `REDIS_URL` and `pip install redis`) | Not covered by automated tests |
+| G1 | Scale WebSocket hub with Redis pub/sub | Code included | `hub.py` `RedisBus` (needs `REDIS_URL` and `pip install redis`) | unit: two hubs with a shared fake Redis bus deliver each other's events; live run needs a Redis server |
 | G2 | AI innings summary with 3 highlights at innings end | Done | `simulator.py`, `ai.py` summary | unit: 3 highlights; e2e: full 2-innings loop produces summaries |
 | Bonus | Wicket push notifications | Done | `MatchPage.jsx`, `sw.js` | Manual check in a browser with notifications on |
 | Bonus | PWA offline scorecard | Done | `manifest.webmanifest`, `sw.js`, `useLiveMatch.js` (`localStorage` cache + offline banner) | Manual check; service worker registers in production build only |
@@ -221,7 +221,7 @@ cd backend
 python -m unittest discover -s tests -v
 ```
 
-- `tests/test_unit.py` — bucket/scoring maths, overs formatting, commentary grounding, number guardrail, moderation rules, innings summary, Ask intents and refusal.
+- `tests/test_unit.py` — bucket/scoring maths, overs formatting, commentary grounding, number guardrail, moderation rules, innings summary, Ask intents and refusal, and Redis pub/sub fan-out between two hubs (with a fake Redis).
 - `tests/test_e2e.py` — spawns a real uvicorn process on a free port with a temp database and checks: health; signup/login/401/409; fan vs admin roles; matches and balls with `since`; scorecard re-aggregation; **50 WebSocket clients all receiving the same next two balls within 1 second**; reconnect replay in order with no gaps; prediction locking, duplicate rejection, scoring and leaderboard order; chat broadcast, `422` moderation, rate limit `429`; grounded Ask answers and refusal; and a full 2-innings match looping with innings summaries.
 
 ---

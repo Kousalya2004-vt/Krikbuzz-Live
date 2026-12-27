@@ -194,5 +194,93 @@ class AskTests(unittest.TestCase):
         self.assertEqual(result["answer"], ai.REFUSAL)
 
 
+class FanoutTests(unittest.TestCase):
+    def test_redis_bus_fans_out_across_instances(self):
+        """G1: two hubs with a shared Redis bus deliver each other's events."""
+        import asyncio
+        import types
+        from hub import Hub
+
+        subscribers = []
+
+        class FakePubSub:
+            def __init__(self):
+                self.queue = asyncio.Queue()
+
+            async def subscribe(self, channel):
+                subscribers.append(self.queue)
+
+            async def listen(self):
+                while True:
+                    data = await self.queue.get()
+                    yield {"type": "message", "data": data}
+
+            async def close(self):
+                pass
+
+        class FakeRedis:
+            def __init__(self, url):
+                self.url = url
+
+            @classmethod
+            def from_url(cls, url, decode_responses=True):
+                return cls(url)
+
+            async def ping(self):
+                return True
+
+            def pubsub(self):
+                return FakePubSub()
+
+            async def publish(self, channel, data):
+                for queue in list(subscribers):
+                    queue.put_nowait(data)
+                return len(subscribers)
+
+            async def aclose(self):
+                pass
+
+        fake_redis = types.ModuleType("redis")
+        fake_asyncio = types.SimpleNamespace(from_url=FakeRedis.from_url)
+        fake_redis.asyncio = fake_asyncio
+        saved = {name: sys.modules.get(name) for name in ("redis", "redis.asyncio")}
+        sys.modules["redis"] = fake_redis
+        sys.modules["redis.asyncio"] = fake_asyncio
+        old_url = os.environ.get("REDIS_URL")
+        os.environ["REDIS_URL"] = "redis://fake:6379/0"
+
+        async def run():
+            hub_a, hub_b = Hub(), Hub()
+            await hub_a.start()
+            await hub_b.start()
+            try:
+                self.assertIsNotNone(hub_a.bus)
+                self.assertIsNotNone(hub_b.bus)
+                queue_b = hub_b.subscribe("demo")
+                await hub_a.publish("demo", {"type": "ball", "seq": 7})
+                got = await asyncio.wait_for(queue_b.get(), timeout=1.0)
+                self.assertEqual(got, {"type": "ball", "seq": 7})
+                queue_a = hub_a.subscribe("demo")
+                await hub_b.publish("demo", {"type": "ball", "seq": 8})
+                got = await asyncio.wait_for(queue_a.get(), timeout=1.0)
+                self.assertEqual(got, {"type": "ball", "seq": 8})
+            finally:
+                await hub_a.stop()
+                await hub_b.stop()
+
+        try:
+            asyncio.run(run())
+        finally:
+            if old_url is None:
+                os.environ.pop("REDIS_URL", None)
+            else:
+                os.environ["REDIS_URL"] = old_url
+            for name, module in saved.items():
+                if module is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = module
+
+
 if __name__ == "__main__":
     unittest.main()

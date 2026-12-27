@@ -6,7 +6,6 @@ import json
 import logging
 import os
 import re
-import sqlite3
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -44,7 +43,7 @@ import ai
 import auth
 import rankings
 import stats
-from db import init_db, session, transaction, utcnow
+from db import IntegrityError, init_db, session, transaction, utcnow
 from hub import Hub
 from simulator import Simulator
 from teams import TEAM_A, TEAM_B, TEAM_C, TEAM_D, VENUE
@@ -358,7 +357,7 @@ def signup(body: SignupBody):
                 "INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES (?,?,?,?,?,?)",
                 (user["id"], email, name, auth.hash_password(body.password), role, user["created_at"]),
             )
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         raise HTTPException(409, "An account with this email already exists")
     public = {"id": user["id"], "email": email, "name": name, "role": role}
     return {"token": auth.create_token(public), "user": public}
@@ -535,12 +534,12 @@ def create_prediction(match_id: str, body: PredictionBody, user: dict = Depends(
         with transaction() as conn:
             cur = conn.execute(
                 """INSERT INTO predictions (match_id, loop, user_id, innings, over, bucket, bucket_label, created_at)
-                   VALUES (?,?,?,?,?,?,?,?)""",
+                   VALUES (?,?,?,?,?,?,?,?) RETURNING id""",
                 (match_id, match["loop"], user["id"], body.innings, body.over, bucket,
                  stats.BUCKET_LABELS[bucket], now),
             )
-            pred_id = cur.lastrowid
-    except sqlite3.IntegrityError:
+            pred_id = cur.fetchone()["id"]
+    except IntegrityError:
         raise HTTPException(409, "You already predicted this over")
     return {
         "id": pred_id,
@@ -645,11 +644,11 @@ async def post_chat(match_id: str, body: ChatBody, user: dict = Depends(get_curr
     now = utcnow()
     with transaction() as conn:
         cur = conn.execute(
-            "INSERT INTO chat_messages (match_id, user_id, name, text, created_at) VALUES (?,?,?,?,?)",
+            "INSERT INTO chat_messages (match_id, user_id, name, text, created_at) VALUES (?,?,?,?,?) RETURNING id",
             (match_id, user["id"], user["name"], text, now),
         )
         message = {
-            "id": cur.lastrowid,
+            "id": cur.fetchone()["id"],
             "matchId": match_id,
             "userId": user["id"],
             "name": user["name"],

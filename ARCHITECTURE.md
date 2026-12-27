@@ -30,7 +30,8 @@ A live cricket match centre: a ball simulator writes every delivery to SQLite, a
                                     |
                                     v
                         +-----------------------------+
-                        |  SQLite (WAL, BEGIN IMMEDIATE) |
+                        |  db.py: SQLite (default) or    |
+                        |  PostgreSQL / Neon (DATABASE_URL) |
                         |  users, matches, balls,        |
                         |  predictions, chat_messages,   |
                         |  innings_summaries             |
@@ -89,7 +90,7 @@ Optional scale-out: when `REDIS_URL` is set, every API instance publishes ball e
 
 | Choice | Why | Cost |
 | --- | --- | --- |
-| SQLite (WAL) instead of Postgres | Zero setup; one file; tests run fast | Single writer; not enough for many concurrent matches or multiple API instances writing at once |
+| SQLite by default, PostgreSQL (Neon) when `DATABASE_URL` is set | Zero setup locally and in tests; Neon gives a managed, persistent database for the live link. One SQL dialect is translated in `db.py`, with psycopg connection pools | Two engines to keep compatible; a few SQL rules differ (quoted `"userId"` alias, `RETURNING id`, `ON CONFLICT`). SQLite still has a single writer |
 | In-process hub with optional Redis pub/sub | Simple, low latency for one instance | One process holds all sockets; at very large fan-out you need a WebSocket gateway or Redis (already supported) |
 | Stdlib auth (pbkdf2 + HS256) instead of a JWT library | No extra dependency | Must set `JWT_SECRET` in production; no refresh tokens or revocation list |
 | Demo one match (`demo`) looping forever | Simple, always live for reviewers | `seq` grows without bound in one database file; production would archive old loops |

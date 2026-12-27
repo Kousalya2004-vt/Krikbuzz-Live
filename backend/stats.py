@@ -291,7 +291,7 @@ def leaderboard(match_id: str) -> list[dict]:
     with session() as conn:
         rows = conn.execute(
             """
-            SELECT p.user_id AS userId, u.name AS name,
+            SELECT p.user_id AS "userId", u.name AS name,
                    SUM(p.score) AS points,
                    SUM(CASE WHEN p.score = 10 THEN 1 ELSE 0 END) AS exact,
                    SUM(CASE WHEN p.score = 3 THEN 1 ELSE 0 END) AS close,
@@ -300,7 +300,7 @@ def leaderboard(match_id: str) -> list[dict]:
                    MIN(p.created_at) AS firstPick
             FROM predictions p JOIN users u ON u.id = p.user_id
             WHERE p.match_id = ?
-            GROUP BY p.user_id
+            GROUP BY p.user_id, u.name
             ORDER BY points DESC, exact DESC, firstPick ASC
             """,
             (match_id,),

@@ -49,7 +49,8 @@ Override with env vars `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_EMAILS` (comma-se
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DB_PATH` | `backend/krikbuzz_live.db` | SQLite file |
+| `DATABASE_URL` | unset | PostgreSQL connection string (Neon). When set, the app stores data in PostgreSQL; when unset, it uses SQLite |
+| `DB_PATH` | `backend/krikbuzz_live.db` | SQLite file (used only when `DATABASE_URL` is unset) |
 | `JWT_SECRET` | dev secret | Token signing key (set in production) |
 | `SIM_INTERVAL_SECONDS` | `2.5` | Time between balls (kept ≤ 3 s) |
 | `SIMULATOR_ENABLED` | `1` | Set `0` on extra instances when running more than one API process |
@@ -214,6 +215,18 @@ Status is based on the automated tests below and on manual API checks.
 
 ---
 
+## Database: SQLite or Neon PostgreSQL
+
+- **SQLite (default):** no setup. The file is `backend/krikbuzz_live.db`.
+- **PostgreSQL (Neon):** set `DATABASE_URL` to your Neon connection string, for example
+  `postgresql://USER:PASSWORD@ep-xxxx-pooler.region.aws.neon.tech/neondb?sslmode=require`.
+  The app creates all tables on first start. `pip install -r requirements.txt` installs `psycopg[binary,pool]`.
+  Use the **pooled** connection string from the Neon dashboard (host contains `-pooler`). The SQL in the code is shared by both engines; `backend/db.py` translates it for PostgreSQL.
+
+Both engines pass the same 24 tests.
+
+---
+
 ## Deployment (Render, one web service)
 
 The backend serves the built frontend from `frontend/dist`, so one service runs the whole app on the same origin (REST + WebSocket).
@@ -224,7 +237,7 @@ The backend serves the built frontend from `frontend/dist`, so one service runs 
    - Build command: `pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build`
    - Start command: `cd backend && python -m uvicorn main:app --host 0.0.0.0 --port $PORT`
    - Health check path: `/api/health`
-3. Environment variables on Render: `JWT_SECRET` (long random string), `LLM_PROVIDER`, `LLM_API_KEY` (optional), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional overrides), `DB_PATH=/var/data/krikbuzz_live.db` with a persistent disk mounted at `/var/data` if matches must survive restarts.
+3. Environment variables on Render: `JWT_SECRET` (long random string), `DATABASE_URL` (Neon connection string, pooled), `LLM_PROVIDER`, `LLM_API_KEY` (optional), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional overrides). With Neon you do not need a Render disk. If you stay on SQLite, add a disk at `/var/data` and set `DB_PATH=/var/data/krikbuzz_live.db`.
 4. Open the service URL. The demo match starts automatically and loops forever.
 
 Notes: `frontend/dist` is in `.gitignore`, so the build runs on Render. Without `LLM_API_KEY` every AI feature still works from stored data. Set `SIM_INTERVAL_SECONDS=2.5` (default) to keep the ball rate under 3 seconds.

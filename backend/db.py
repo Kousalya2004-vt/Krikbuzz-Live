@@ -75,6 +75,12 @@ CREATE TABLE IF NOT EXISTS matches (
     team_a_short TEXT NOT NULL,
     team_b_short TEXT NOT NULL,
     loop INTEGER NOT NULL DEFAULT 0,
+    start_time TEXT,
+    result TEXT,
+    match_type TEXT NOT NULL DEFAULT 'T20',
+    series TEXT NOT NULL DEFAULT '',
+    team_a_score TEXT,
+    team_b_score TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -135,6 +141,13 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 CREATE INDEX IF NOT EXISTS idx_chat_match ON chat_messages (match_id, id);
 CREATE INDEX IF NOT EXISTS idx_chat_user_time ON chat_messages (user_id, created_at);
 
+CREATE TABLE IF NOT EXISTS reminders (
+    user_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, match_id)
+);
+
 CREATE TABLE IF NOT EXISTS innings_summaries (
     match_id TEXT NOT NULL,
     loop INTEGER NOT NULL,
@@ -148,8 +161,23 @@ CREATE TABLE IF NOT EXISTS innings_summaries (
 """
 
 
+MATCH_MIGRATIONS = {
+    "start_time": "TEXT",
+    "result": "TEXT",
+    "match_type": "TEXT NOT NULL DEFAULT 'T20'",
+    "series": "TEXT NOT NULL DEFAULT ''",
+    "team_a_score": "TEXT",
+    "team_b_score": "TEXT",
+}
+
+
 def init_db() -> None:
     with session() as conn:
         conn.execute("PRAGMA journal_mode=WAL")
     with session() as conn:
         conn.executescript(SCHEMA)
+        # Old databases need the new match columns.
+        existing = {r["name"] for r in conn.execute("PRAGMA table_info(matches)").fetchall()}
+        for column, decl in MATCH_MIGRATIONS.items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE matches ADD COLUMN {column} {decl}")

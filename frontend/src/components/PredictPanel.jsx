@@ -90,9 +90,12 @@ export default function PredictPanel({ matchId, match, user, onLogin, overTick }
             Call the runs in the next over. Exact pick: <strong>+10 points</strong>. One bucket away:{" "}
             <strong>+3 points</strong>.
           </p>
-          <button type="button" className="btn primary" onClick={onLogin}>
-            Log in or sign up to play
+          <button type="button" className="btn primary block" onClick={onLogin}>
+            Log in to lock a prediction
           </button>
+          <p className="muted small">
+            <strong>10</strong> exact bucket · <strong>3</strong> next bucket
+          </p>
         </div>
       </div>
     );

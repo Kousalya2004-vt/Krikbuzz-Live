@@ -11,6 +11,30 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+
+def _load_dotenv(path: str = ".env") -> None:
+    """Load KEY=VALUE lines from backend/.env into the process environment."""
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+    try:
+        with open(env_path, encoding="utf-8") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if not key or not value or key in os.environ:
+                    continue
+                if value.upper().startswith(("YOUR_", "PASTE")):
+                    continue
+                os.environ[key] = value
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -18,11 +42,12 @@ from pydantic import BaseModel
 
 import ai
 import auth
+import rankings
 import stats
 from db import init_db, session, transaction, utcnow
 from hub import Hub
 from simulator import Simulator
-from teams import TEAM_A, TEAM_B, VENUE
+from teams import TEAM_A, TEAM_B, TEAM_C, TEAM_D, VENUE
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("krikbuzz")
@@ -84,11 +109,116 @@ def _bump_demo_loop() -> int:
         return new_loop
 
 
+# Upcoming and completed fixtures. Times are minutes from server start.
+FIXTURES = [
+    {
+        "id": "up-1",
+        "status": "upcoming",
+        "team_a": TEAM_C,
+        "team_b": TEAM_D,
+        "venue": "Arun Jaitley Stadium, Delhi",
+        "series": "National T20 Cup 2026-27",
+        "match_type": "1st T20I",
+        "offset": 120,
+    },
+    {
+        "id": "up-2",
+        "status": "upcoming",
+        "team_a": TEAM_A,
+        "team_b": TEAM_C,
+        "venue": "Wankhede Stadium, Mumbai",
+        "series": "National T20 Cup 2026-27",
+        "match_type": "2nd T20I",
+        "offset": 27 * 60,
+    },
+    {
+        "id": "up-3",
+        "status": "upcoming",
+        "team_a": TEAM_B,
+        "team_b": TEAM_D,
+        "venue": "M. A. Chidambaram Stadium, Chennai",
+        "series": "South Zone Trophy 2026-27",
+        "match_type": "Final",
+        "offset": 2 * 24 * 60 + 5 * 60,
+    },
+    {
+        "id": "done-1",
+        "status": "completed",
+        "team_a": TEAM_A,
+        "team_b": TEAM_B,
+        "venue": "Wankhede Stadium, Mumbai",
+        "series": "National T20 Cup 2026-27",
+        "match_type": "3rd T20I",
+        "offset": -6 * 60,
+        "team_a_score": "191/8 (20)",
+        "team_b_score": "161/7 (20)",
+        "result": "Mumbai Mavericks won by 30 runs",
+    },
+    {
+        "id": "done-2",
+        "status": "completed",
+        "team_a": TEAM_D,
+        "team_b": TEAM_C,
+        "venue": "Eden Gardens, Kolkata",
+        "series": "South Zone Trophy 2026-27",
+        "match_type": "2nd T20I",
+        "offset": -24 * 60,
+        "team_a_score": "168/8 (20)",
+        "team_b_score": "169/5 (16.3)",
+        "result": "Delhi Dynamos won by 5 wickets",
+    },
+    {
+        "id": "done-3",
+        "status": "completed",
+        "team_a": TEAM_B,
+        "team_b": TEAM_C,
+        "venue": "M. A. Chidambaram Stadium, Chennai",
+        "series": "South Zone Trophy 2026-27",
+        "match_type": "1st T20I",
+        "offset": -48 * 60,
+        "team_a_score": "145/9 (20)",
+        "team_b_score": "146/6 (18.2)",
+        "result": "Delhi Dynamos won by 4 wickets",
+    },
+]
+
+
+def _seed_fixtures() -> None:
+    """Add the upcoming and completed matches. Times move with the server start."""
+    now_dt = datetime.now(timezone.utc)
+    now = utcnow()
+    with transaction() as conn:
+        for fx in FIXTURES:
+            a, b = fx["team_a"], fx["team_b"]
+            start = (now_dt + timedelta(minutes=fx["offset"])).isoformat(timespec="seconds").replace("+00:00", "Z")
+            conn.execute(
+                """INSERT INTO matches (id, name, status, venue, team_a, team_b, team_a_short, team_b_short,
+                                        loop, start_time, result, match_type, series, team_a_score, team_b_score,
+                                        created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET
+                        status=excluded.status, venue=excluded.venue,
+                        team_a=excluded.team_a, team_b=excluded.team_b,
+                        team_a_short=excluded.team_a_short, team_b_short=excluded.team_b_short,
+                        start_time=excluded.start_time, result=excluded.result,
+                        match_type=excluded.match_type, series=excluded.series,
+                        team_a_score=excluded.team_a_score, team_b_score=excluded.team_b_score,
+                        updated_at=excluded.updated_at""",
+                (
+                    fx["id"], f"{a['name']} vs {b['name']}", fx["status"], fx["venue"],
+                    a["name"], b["name"], a["short"], b["short"],
+                    start, fx.get("result"), fx["match_type"], fx["series"],
+                    fx.get("team_a_score"), fx.get("team_b_score"), now, now,
+                ),
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global simulator, sim_task
     init_db()
     _bump_demo_loop()
+    _seed_fixtures()
     await hub.start()
     simulator = Simulator(hub, DEMO_ID)
     simulator.reset_loop()
@@ -188,6 +318,10 @@ class SimulateBody(BaseModel):
     action: str = "step"
 
 
+class ReminderBody(BaseModel):
+    matchId: str
+
+
 # ---------------------------------------------------------------------------
 # Health + auth
 # ---------------------------------------------------------------------------
@@ -251,10 +385,74 @@ def me(user: dict = Depends(get_current_user)):
 # ---------------------------------------------------------------------------
 
 @app.get("/api/matches")
-def list_matches():
+def list_matches(status: Optional[str] = None):
     with session() as conn:
-        rows = conn.execute("SELECT * FROM matches ORDER BY created_at").fetchall()
-    return [stats.match_payload(dict(r)) for r in rows]
+        rows = conn.execute("SELECT * FROM matches").fetchall()
+    items = [stats.match_payload(dict(r)) for r in rows]
+    if status:
+        want = {"live": "live", "upcoming": "upcoming", "recent": "completed", "completed": "completed"}.get(status.strip().lower())
+        if not want:
+            raise HTTPException(400, "status must be live, upcoming or recent")
+        items = [m for m in items if m["status"] == want]
+
+    live = [m for m in items if m["status"] == "live"]
+    upcoming = sorted([m for m in items if m["status"] == "upcoming"], key=lambda m: m.get("startTime") or "")
+    completed = sorted([m for m in items if m["status"] == "completed"], key=lambda m: m.get("startTime") or "", reverse=True)
+    return live + upcoming + completed
+
+
+@app.get("/api/players")
+def get_players(matchId: Optional[str] = None):
+    match = stats.get_match(matchId) if matchId else stats.get_match(DEMO_ID)
+    return stats.players_payload(match)
+
+
+@app.get("/api/rankings")
+def get_rankings():
+    return rankings.rankings_payload()
+
+
+# ---------------------------------------------------------------------------
+# Reminders for upcoming matches
+# ---------------------------------------------------------------------------
+
+@app.get("/api/reminders")
+def get_reminders(user: dict = Depends(get_current_user)):
+    with session() as conn:
+        rows = conn.execute(
+            """SELECT r.match_id AS reminder_match_id, r.created_at AS reminder_created_at, m.*
+               FROM reminders r JOIN matches m ON m.id = r.match_id
+               WHERE r.user_id = ?
+               ORDER BY m.start_time ASC""",
+            (user["id"],),
+        ).fetchall()
+    out = []
+    for row in rows:
+        d = dict(row)
+        mid = d.pop("reminder_match_id")
+        created = d.pop("reminder_created_at")
+        out.append({"matchId": mid, "createdAt": created, "match": stats.match_payload(d)})
+    return {"reminders": out}
+
+
+@app.post("/api/reminders")
+def add_reminder(body: ReminderBody, user: dict = Depends(get_current_user)):
+    match = _match_or_404(body.matchId)
+    if match["status"] != "upcoming":
+        raise HTTPException(400, "Reminders are only for upcoming matches")
+    with transaction() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO reminders (user_id, match_id, created_at) VALUES (?,?,?)",
+            (user["id"], match["id"], utcnow()),
+        )
+    return {"matchId": match["id"], "reminder": True}
+
+
+@app.delete("/api/reminders/{match_id}")
+def delete_reminder(match_id: str, user: dict = Depends(get_current_user)):
+    with transaction() as conn:
+        conn.execute("DELETE FROM reminders WHERE user_id=? AND match_id=?", (user["id"], match_id))
+    return {"matchId": match_id, "reminder": False}
 
 
 @app.get("/api/matches/{match_id}")

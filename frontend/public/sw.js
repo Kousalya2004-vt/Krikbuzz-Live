@@ -1,6 +1,8 @@
-/* Krikbuzz Live service worker: caches the app shell and static assets so the
-   last saved scorecard can be viewed offline. Live data (/api, /ws) is never cached. */
-const CACHE = "krikbuzz-shell-v1";
+/* Krikbuzz Live service worker: keeps a copy of the app shell and static assets
+   so the last saved scorecard can be viewed offline. Live data (/api, /ws) is
+   never cached. Static assets use network-first so new code and styles show at
+   once; the cache is used only when the network fails. */
+const CACHE = "krikbuzz-shell-v2";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -42,18 +44,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Never cache Vite dev modules, so a dev server always shows fresh styles.
+  if (url.pathname.startsWith("/src/") || url.pathname.startsWith("/@")) {
+    event.respondWith(fetch(req));
+    return;
+  }
+
   event.respondWith(
-    caches.match(req).then(
-      (cached) =>
-        cached ||
-        fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-    )
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
 

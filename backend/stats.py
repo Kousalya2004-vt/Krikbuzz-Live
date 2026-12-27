@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from db import session
-from teams import TEAM_A, TEAM_B, TEAMS, VENUE
+from teams import ROLE_ORDER, TEAM_A, TEAM_B, TEAM_LIST, TEAMS, VENUE
 
 BUCKET_LABELS = ["0-5", "6-10", "11+"]
 
@@ -161,6 +161,12 @@ def match_payload(match: dict, detail: bool = False) -> dict:
         "nextOver": ctx["nextOver"],
         "overInProgress": ctx["inProgress"],
         "lastSeq": last_seq,
+        "startTime": match.get("start_time"),
+        "result": match.get("result"),
+        "matchType": match.get("match_type") or "T20",
+        "series": match.get("series") or "",
+        "teamAScore": match.get("team_a_score"),
+        "teamBScore": match.get("team_b_score"),
         "teams": {
             "a": {"name": match["team_a"], "short": match["team_a_short"]},
             "b": {"name": match["team_b"], "short": match["team_b_short"]},
@@ -189,6 +195,55 @@ def match_payload(match: dict, detail: bool = False) -> dict:
             for s in summaries
         ]
     return payload
+
+
+def player_bio(name: str, team: str, role: str) -> str:
+    if role == "Wicketkeeper":
+        return f"Wicketkeeper for {team}. Busy middle-order batter who keeps the innings together."
+    if role == "Batter":
+        return f"Top-order batter for {team}. Looks for boundaries and scores at a quick rate."
+    if role == "All-rounder":
+        return f"All-rounder for {team}. Contributes with both bat and ball."
+    return f"Strike bowler for {team}. Bowls tight lines in the powerplay and at the death."
+
+
+def players_payload(match: dict | None = None) -> dict:
+    """All squads with roles and live match stats when the match is live."""
+    live: dict = {}
+    if match and match.get("status") == "live":
+        try:
+            live = build_facts(match)["players"]
+        except Exception:
+            live = {}
+    teams_out = []
+    for team in TEAM_LIST:
+        rows = []
+        for name in team["players"]:
+            role = team.get("roles", {}).get(name, "Batter")
+            st = live.get(name) or {}
+            rows.append(
+                {
+                    "name": name,
+                    "team": team["name"],
+                    "teamShort": team["short"],
+                    "role": role,
+                    "bio": player_bio(name, team["name"], role),
+                    "runs": st.get("runs", 0),
+                    "balls": st.get("balls", 0),
+                    "strikeRate": st.get("strikeRate", 0.0),
+                    "fours": st.get("fours", 0),
+                    "sixes": st.get("sixes", 0),
+                    "out": bool(st.get("out", False)),
+                    "batted": bool(st.get("batted", False)),
+                    "bowled": bool(st.get("bowled", False)),
+                    "wickets": st.get("wickets", 0),
+                    "bowlRuns": st.get("bowlRuns", 0),
+                    "bowlOvers": st.get("bowlOvers", "0.0"),
+                    "economy": st.get("economy", 0.0),
+                }
+            )
+        teams_out.append({"name": team["name"], "short": team["short"], "players": rows})
+    return {"teams": teams_out, "roles": ROLE_ORDER, "matchId": match["id"] if match else None}
 
 
 def leaderboard(match_id: str) -> list[dict]:

@@ -60,6 +60,10 @@ Override with env vars `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_EMAILS` (comma-se
 | `LLM_MODEL` | provider default | Model name |
 | `LLM_BASE_URL` | provider default | For self-hosted OpenAI-compatible servers |
 
+### Enable AI
+
+The backend reads `backend/.env` on start. Open that file and paste your key after `LLM_API_KEY=` (no quotes). Set `LLM_PROVIDER` to `groq`, `openrouter`, `gemini` or `openai`. Then restart the backend. Default models: Groq `qwen/qwen3.8-27b`, OpenRouter `google/gemma-2-9b-it:free`, Gemini `gemini-2.0-flash`. The start log shows `LLM mode: configured` when the key works. If the key is empty or the call fails, the app falls back to the built-in rules.
+
 ---
 
 ## API contract
@@ -72,7 +76,12 @@ All request/response bodies are JSON. Authenticated routes take `Authorization: 
 | POST | `/api/auth/signup` | `{email,password,name}` → `{token,user}` (role `fan`) |
 | POST | `/api/auth/login` | `{email,password}` → `{token,user}` |
 | GET | `/api/auth/me` | Current user (auth) |
-| GET | `/api/matches` | Array of matches with live scorecard, `loop`, `nextOver`, `lastSeq` |
+| GET | `/api/players?matchId=<id>` | Squads for all teams with roles; live match stats when the match is live |
+| GET | `/api/rankings` | ICC-style ranking tables (men/women, Test/ODI/T20, batting/bowling/all-rounder/teams). Sample data for display, not official live points |
+| GET | `/api/reminders` | Your match reminders (auth) |
+| POST | `/api/reminders` | `{matchId}` — add a reminder for an upcoming match (auth) |
+| DELETE | `/api/reminders/:matchId` | Remove your reminder (auth) |
+| GET | `/api/matches` | Array of matches with live scorecard, `loop`, `nextOver`, `lastSeq`. Optional `?status=live\|upcoming\|recent` |
 | GET | `/api/matches/:id` | Match detail: scorecard, `predictionContext`, squads, recent balls, summaries |
 | GET | `/api/matches/:id/balls?since=<seq>` | `{"balls":[...]}` — every ball with `seq > since`, ascending |
 | WS | `/ws?matchId=<id>&since=<seq>` | Replays missed balls, then live feed |
@@ -84,6 +93,19 @@ All request/response bodies are JSON. Authenticated routes take `Authorization: 
 | POST | `/api/matches/:id/ask` | `{question}` → `{answer, source, grounded}` |
 | POST | `/api/matches/:id/simulate` | Admin only (`403` for fans). Body optional: `{}`/`{"action":"step"}` emits one ball and returns it, `stop` / `start` pauses the auto loop |
 | GET | `/api/matches/:id/summaries` | Innings summaries with 3 highlights (G2) |
+
+### Frontend pages (hash routes)
+
+| Route | Page |
+| --- | --- |
+| `#/` | Home: live match snapshot, top stories, quick links |
+| `#/matches` (+ `/live`, `/recent`, `/upcoming`) | All matches with Live / Recent / Upcoming tabs and a Refresh button |
+| `#/players` | Squads and player stats with Role and Team filters |
+| `#/rankings` | ICC Rankings: Batting / Bowling / All Rounder / Teams, Test / ODI / T20, Men / Women |
+| `#/reminders` | Match reminders for upcoming matches, with browser alerts |
+| `#/match/demo` | Live match centre: scoreboard, ball feed, predictions, leaderboard, chat, Ask the match |
+
+All pages use the dark theme with the green header. Icons and empty states work without a network connection.
 
 ### WebSocket message shapes
 
@@ -170,6 +192,28 @@ The simulator is the single writer for demo balls. Every delivery is stored once
 
 ---
 
+## Evaluation checklist coverage
+
+Status is based on the automated tests below and on manual API checks.
+
+| Item | Requirement | Status | Where | How it is checked |
+| --- | --- | --- | --- | --- |
+| M1 | Auth and roles: sign up, log in; fan and admin enforced on the server | Done | `main.py` auth routes + `get_current_user` / `require_admin`, `auth.py` | e2e: signup, login, 401, 409, fan blocked from admin route with 403; unit: password hash and token checks |
+| M2 | Live feed: every ball stored with `seq`; scoreboard (runs, wickets, overs from legal balls, run rate) correct to the ball | Done | `simulator.py` (single writer, `BEGIN IMMEDIATE`), `stats.py` | e2e: re-aggregates stored balls and matches every scorecard snapshot; unit: overs/run-rate maths |
+| M3 | Realtime: fan-out to every fan within 1 s; reconnect sends `since` and gets missed balls in order, then live | Done | `hub.py`, `/ws` in `main.py`, `useLiveMatch.js` | e2e: 50 WebSocket clients get the next two balls within 1 s; reconnect replay has no gap and no duplicate |
+| M4 | Predictions: before each over; locked at over start; one per fan per over; 10 points exact, 3 next bucket; live leaderboard | Done | `main.py` prediction routes, `stats.py` leaderboard | e2e: lock (409), duplicate (409), scoring 10/3/0, leaderboard order; unit: bucket and scoring maths |
+| M5 | Fan chat: realtime per match, 5 messages per 10 s, AI moderation blocks abuse with 422 | Done | `main.py` chat routes, `ai.py` moderation | e2e: broadcast, 422 on abuse, 429 over limit; unit: moderation rules |
+| M6a | AI: one commentary line per ball, from ball data only, never blocks the feed | Done | `simulator.py`, `ai.py` commentary + number check | unit: commentary grounding and number guardrail; e2e: ball arrives before LLM update |
+| M6b | AI: Ask the match from stored data, no invented numbers, refuses what data cannot answer | Done | `stats.build_facts()`, `ai.py` ask | unit + e2e: grounded answers and refusal |
+| M7 | Product quality: mobile UI, loading, empty and error states, keyboard and screen-reader basics | Done | `App.css`, all pages and panels | Manual check; not covered by automated tests |
+| G1 | Scale WebSocket hub with Redis pub/sub | Code included, not tested live | `hub.py` `RedisBus` (needs `REDIS_URL` and `pip install redis`) | Not covered by automated tests |
+| G2 | AI innings summary with 3 highlights at innings end | Done | `simulator.py`, `ai.py` summary | unit: 3 highlights; e2e: full 2-innings loop produces summaries |
+| Bonus | Wicket push notifications | Done | `MatchPage.jsx`, `sw.js` | Manual check in a browser with notifications on |
+| Bonus | PWA offline scorecard | Done | `manifest.webmanifest`, `sw.js`, `useLiveMatch.js` (`localStorage` cache + offline banner) | Manual check; service worker registers in production build only |
+| Bonus | Voice Ask the match | Done | `AskPanel.jsx` (Web Speech API, `en-IN`) | Manual check in a browser that supports Web Speech API |
+
+---
+
 ## Tests
 
 ```bash
@@ -208,12 +252,15 @@ Krikbuzz_Live/
 │   ├── auth.py          # pbkdf2 passwords + HS256 tokens
 │   ├── hub.py           # local + Redis pub/sub fan-out
 │   ├── db.py            # SQLite schema and helpers
-│   ├── teams.py         # demo squads
+│   ├── teams.py         # demo squads (4 teams × 11 players)
+│   ├── rankings.py      # sample ICC ranking tables for /api/rankings
 │   └── tests/           # unit + end-to-end contract tests
 └── frontend/
-    ├── src/App.jsx      # shell, tabs, auth, wicket notifications
+    ├── src/App.jsx      # shell, hash router, nav, reminders, auth, wicket notifications
     ├── src/useLiveMatch.js  # REST bootstrap, WebSocket, reconnect, gap fill, offline cache
     ├── src/api.js       # fetch wrapper + token storage
+    ├── src/format.js    # shared formatters
+    ├── src/pages/       # HomePage, MatchesPage, PlayersPage, RankingsPage, RemindersPage, MatchPage
     ├── src/components/  # Scoreboard, LivePanel, PredictPanel, ChatPanel, AskPanel, LeadersPanel, AuthModal
     └── public/          # manifest.webmanifest, sw.js (PWA)
 ```

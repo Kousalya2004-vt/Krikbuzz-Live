@@ -46,7 +46,7 @@ def llm_config() -> dict | None:
     model = _env("LLM_MODEL")
     if not model:
         model = {
-            "groq": "llama-3.1-8b-instant",
+            "groq": "qwen/qwen3.8-27b",
             "openrouter": "google/gemma-2-9b-it:free",
             "gemini": "gemini-2.0-flash",
         }.get(provider, "gpt-4o-mini")

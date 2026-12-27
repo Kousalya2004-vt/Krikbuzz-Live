@@ -60,6 +60,7 @@ class Simulator:
         self.running = True
         self._tasks: set[asyncio.Task] = set()
         self._rng = __import__("random").Random()
+        self._last_llm_ball_at = 0.0
 
     # -- lifecycle ---------------------------------------------------------
     def reset_loop(self) -> None:
@@ -349,8 +350,14 @@ class Simulator:
         await self.hub.publish(self.match_id, event)
 
         # --- AI commentary upgrade in the background ---
+        # Free LLM tiers have low rate limits, so ask the model for a line at
+        # most once every LLM_COMMENTARY_EVERY seconds. Other balls keep the
+        # rules line. This avoids 429 errors and keeps the feed fast.
         if ai.llm_enabled():
-            self._spawn(self._upgrade_commentary(event))
+            now_mono = asyncio.get_running_loop().time()
+            if now_mono - self._last_llm_ball_at >= 6.0:
+                self._last_llm_ball_at = now_mono
+                self._spawn(self._upgrade_commentary(event))
 
         # --- prediction scoring when the over ends ---
         if over_ended:

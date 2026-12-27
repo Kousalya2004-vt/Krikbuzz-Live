@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 
-export default function AuthModal({ onClose, onAuth }) {
-  const [mode, setMode] = useState("login");
+export default function AuthModal({ onClose, onAuth, initialMode = "login" }) {
+  const [mode, setMode] = useState(initialMode === "signup" ? "signup" : "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const firstFieldRef = useRef(null);
   const dialogRef = useRef(null);
+  const onCloseRef = useRef(onClose);
 
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Run only on mount. App re-renders on each ball, so this effect must not
+  // depend on onClose. Otherwise it would steal focus from the password field.
   useEffect(() => {
     firstFieldRef.current?.focus();
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
       if (e.key === "Tab" && dialogRef.current) {
         const nodes = dialogRef.current.querySelectorAll(
           'button, input, [href], select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -33,7 +41,7 @@ export default function AuthModal({ onClose, onAuth }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -134,16 +142,27 @@ export default function AuthModal({ onClose, onAuth }) {
           </div>
           <div className="field">
             <label htmlFor="auth-password">Password</label>
-            <input
-              id="auth-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              required
-              minLength={6}
-              placeholder={mode === "signup" ? "At least 6 characters" : "Your password"}
-            />
+            <div className="password-wrap">
+              <input
+                id="auth-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                required
+                minLength={6}
+                placeholder={mode === "signup" ? "At least 6 characters" : "Your password"}
+              />
+              <button
+                type="button"
+                className="btn ghost small-btn password-toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
 
           {error && (

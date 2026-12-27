@@ -73,7 +73,7 @@ export default function AskPanel({ matchId }) {
   };
 
   return (
-    <div className="panel-stack">
+    <div className="panel-stack ask-panel">
       <div className="section-head">
         <h2>Ask the match</h2>
         <span className="muted">Answers come only from stored match data</span>

@@ -41,7 +41,7 @@ export default function LeadersPanel({ matchId, user, overTick, loop }) {
   return (
     <div className="panel-stack">
       <div className="section-head">
-        <h2>Prediction leaderboard</h2>
+        <h2>Leaderboard</h2>
         <button type="button" className="btn ghost small-btn" onClick={refresh} disabled={loading}>
           {loading ? "Refreshing…" : "Refresh"}
         </button>

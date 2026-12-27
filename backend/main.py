@@ -711,17 +711,23 @@ async def ws_endpoint(websocket: WebSocket):
     except ValueError:
         since = 0
     await websocket.accept()
-    if not stats.get_match(match_id):
+
+    # Subscribe BEFORE any lookup so no ball can slip between replay and live.
+    queue = hub.subscribe(match_id)
+    match = await asyncio.to_thread(stats.get_match, match_id)
+    if not match:
+        hub.unsubscribe(match_id, queue)
         await websocket.send_text(json.dumps({"type": "error", "message": "Match not found"}))
         await websocket.close(code=4404)
         return
 
-    # Subscribe BEFORE replay so no ball can slip between replay and live.
-    queue = hub.subscribe(match_id)
-
     async def sender():
         last = since
-        rows = await asyncio.to_thread(stats.balls_since, match_id, since)
+        # Only hit the database when the client really missed balls.
+        rows = []
+        latest = await asyncio.to_thread(stats.last_seq, match_id)
+        if since < latest:
+            rows = await asyncio.to_thread(stats.balls_since, match_id, since)
         for row in rows:
             event = stats.row_to_event(row)
             if event["seq"] <= last:

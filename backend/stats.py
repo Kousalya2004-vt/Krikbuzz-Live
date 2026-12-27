@@ -47,6 +47,14 @@ def balls_since(match_id: str, since: int):
     return [dict(r) for r in rows]
 
 
+def last_seq(match_id: str) -> int:
+    with session() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(seq), 0) AS m FROM balls WHERE match_id=?", (match_id,)
+        ).fetchone()
+    return int(row["m"] or 0)
+
+
 def row_to_event(row) -> dict:
     d = dict(row)
     try:

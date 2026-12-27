@@ -1,3 +1,12 @@
+import { useState } from "react";
+
+const FILTERS = [
+  { id: "all", label: "All", test: () => true },
+  { id: "wickets", label: "Wickets", test: (b) => b.wicket },
+  { id: "boundaries", label: "Boundaries", test: (b) => !b.wicket && Number(b.runs) >= 4 && !b.extraType },
+  { id: "extras", label: "Extras", test: (b) => Boolean(b.extraType) },
+];
+
 function ballLabel(ball) {
   if (ball.wicket) return "W";
   if (ball.extraType === "wide") return "wd";
@@ -48,7 +57,27 @@ function BallItem({ ball, isNew }) {
 }
 
 export default function LivePanel({ balls, summary, status, error, onRetry }) {
+  const [filter, setFilter] = useState("all");
   const feed = [...balls].reverse();
+  const active = FILTERS.find((f) => f.id === filter) || FILTERS[0];
+
+  // Group the full feed by over so each over header shows the real totals,
+  // even when a filter hides some of its balls.
+  const groups = [];
+  for (const b of feed) {
+    const over = b.over ?? 0;
+    let g = groups.find((x) => x.over === over);
+    if (!g) {
+      g = { over, balls: [], runs: 0, wickets: 0 };
+      groups.push(g);
+    }
+    g.balls.push(b);
+    g.runs += Number(b.runs || 0);
+    if (b.wicket) g.wickets += 1;
+  }
+  const visibleGroups = groups
+    .map((g) => ({ ...g, balls: g.balls.filter(active.test) }))
+    .filter((g) => g.balls.length > 0);
 
   return (
     <div className="panel-stack">
@@ -80,6 +109,23 @@ export default function LivePanel({ balls, summary, status, error, onRetry }) {
         {balls.length > 0 && <span className="muted">Latest first</span>}
       </div>
 
+      {balls.length > 0 && (
+        <div className="feed-filters" role="group" aria-label="Filter ball feed">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`filter-chip ${filter === f.id ? "active" : ""}`}
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+            >
+              {f.label}
+              <span className="filter-count">{balls.filter(f.test).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {feed.length === 0 ? (
         <div className="empty">
           <span className="empty-icon" aria-hidden="true">
@@ -93,10 +139,29 @@ export default function LivePanel({ balls, summary, status, error, onRetry }) {
             </button>
           )}
         </div>
+      ) : visibleGroups.length === 0 ? (
+        <div className="empty">
+          <p>No balls match this filter yet.</p>
+          <button type="button" className="btn secondary" onClick={() => setFilter("all")}>
+            Show all balls
+          </button>
+        </div>
       ) : (
-        <ol className="feed">
-          {feed.map((b) => (
-            <BallItem key={`${b.loop}-${b.seq}`} ball={b} isNew={b.seq === feed[0].seq} />
+        <ol className="feed feed-scroll" tabIndex={0} aria-label="Ball-by-ball feed, scroll for older balls">
+          {visibleGroups.map((g) => (
+            <li key={g.over} className="feed-over-group">
+              <div className="over-sep">
+                <span className="over-sep-name">Over {g.over + 1}</span>
+                <span className="over-sep-sum">
+                  {g.runs} run{g.runs === 1 ? "" : "s"} · {g.wickets} wkt{g.wickets === 1 ? "" : "s"}
+                </span>
+              </div>
+              <ol className="feed">
+                {g.balls.map((b) => (
+                  <BallItem key={`${b.loop}-${b.seq}`} ball={b} isNew={b.seq === feed[0].seq} />
+                ))}
+              </ol>
+            </li>
           ))}
         </ol>
       )}

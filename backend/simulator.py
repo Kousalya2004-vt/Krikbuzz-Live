@@ -48,6 +48,8 @@ class InningsState:
         self.over_runs = 0
         self.this_over: list[str] = []
         self.partnership = {"runs": 0, "balls": 0}
+        self.fow: list[dict] = []
+        self.over_buckets: dict[int, dict] = {}
 
 
 class Simulator:
@@ -156,6 +158,11 @@ class Simulator:
             },
             "thisOver": list(st.this_over[-8:]),
             "partnership": dict(st.partnership),
+            "fallOfWickets": list(st.fow),
+            "recentOvers": [
+                {"over": idx, "runs": st.over_buckets[idx]["runs"], "wickets": st.over_buckets[idx]["wickets"]}
+                for idx in sorted(st.over_buckets)[-5:]
+            ],
             "inningsEnded": innings_ended,
             "matchEnded": match_ended,
         }
@@ -227,6 +234,8 @@ class Simulator:
         st.runs += runs
         st.over_runs += runs
         st.this_over.append(symbol)
+        bucket = st.over_buckets.setdefault(over_index, {"runs": 0, "wickets": 0})
+        bucket["runs"] += runs
 
         if legal:
             st.legal_balls += 1
@@ -249,9 +258,19 @@ class Simulator:
 
         if wicket:
             st.wickets += 1
+            bucket["wickets"] += 1
             if wicket_type != "run out":
                 bw["wickets"] += 1
             st.partnership = {"runs": 0, "balls": 0}
+            st.fow.append(
+                {
+                    "score": st.runs,
+                    "wicket": st.wickets,
+                    "batter": dismissed,
+                    "overLabel": over_label,
+                    "wicketType": wicket_type,
+                }
+            )
             if st.next_idx <= 10:
                 new_idx = st.next_idx
                 st.next_idx += 1

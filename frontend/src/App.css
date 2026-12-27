@@ -113,6 +113,24 @@
   padding: 6px 10px;
 }
 
+.alert-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* In-page wicket alert: spans the full width above both columns. */
+.wicket-alert {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+}
+
 .bell-btn.active {
   border-color: rgba(31, 191, 146, 0.55);
   color: var(--accent);
@@ -803,6 +821,217 @@
   color: #fcd34d;
 }
 
+/* ---------- Chase bar ---------- */
+.chase-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chase-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.chase-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0e7a5c, var(--accent));
+  transition: width 0.4s ease;
+}
+
+.chase-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.chase-meta strong {
+  color: var(--accent);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Fall of wickets ---------- */
+.fow-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fow-title {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  flex: none;
+}
+
+.fow-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.fow-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: var(--text);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  flex: none;
+}
+
+.fow-chip strong {
+  color: #fca5a5;
+  font-variant-numeric: tabular-nums;
+}
+
+.fow-chip .muted {
+  font-size: 0.66rem;
+}
+
+/* ---------- Partnership and last 5 overs ---------- */
+.pulse-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.pulse-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.over-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  height: 44px;
+}
+
+.over-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  width: 24px;
+  border-radius: 4px 4px 2px 2px;
+  background: rgba(31, 191, 146, 0.45);
+}
+
+.over-bar.has-wkt {
+  background: rgba(220, 38, 38, 0.55);
+}
+
+.over-bar-val {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: var(--text-strong);
+  transform: translateY(-14px);
+  height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ball feed filters and over separators ---------- */
+.feed-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.filter-chip:hover {
+  border-color: rgba(31, 191, 146, 0.45);
+}
+
+.filter-chip.active {
+  background: rgba(31, 191, 146, 0.22);
+  border-color: rgba(31, 191, 146, 0.6);
+  color: #5fe3bf;
+}
+
+.filter-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.filter-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 0.64rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-over-group {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.over-sep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(31, 191, 146, 0.12);
+  border: 1px solid rgba(31, 191, 146, 0.25);
+  font-size: 0.7rem;
+}
+
+.over-sep-name {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5fe3bf;
+}
+
+.over-sep-sum {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .crease-table {
   width: 100%;
   border-collapse: collapse;
@@ -908,6 +1137,39 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Scroll box for ball-by-ball: the page stays short, mouse wheel scrolls balls. */
+.feed-scroll {
+  max-height: min(62vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(31, 191, 146, 0.55) transparent;
+}
+
+.feed-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.feed-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.feed-scroll::-webkit-scrollbar-thumb {
+  background: rgba(31, 191, 146, 0.5);
+  border-radius: 999px;
+}
+
+.feed-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 191, 146, 0.8);
+}
+
+.feed-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 12px;
 }
 
 .feed-item {
@@ -1681,6 +1943,208 @@ a.brand {
   background: rgba(31, 191, 146, 0.3);
   color: var(--accent);
   border-color: rgba(31, 191, 146, 0.45);
+}
+
+/* ---------- Schedule (upcoming matches) ---------- */
+.sched-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sched-day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sched-day-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.sched-day-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sched-card {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--panel), var(--bg-soft));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.sched-rail {
+  flex: none;
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sched-time {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+
+.sched-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #5fe3bf;
+  background: rgba(31, 191, 146, 0.18);
+  border: 1px solid rgba(31, 191, 146, 0.4);
+  white-space: nowrap;
+}
+
+.sched-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.sched-series {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.sched-title {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--text-strong);
+  line-height: 1.2;
+}
+
+.sched-vs {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 2px;
+}
+
+.sched-venue {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.sched-xi {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.xi-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #5fe3bf;
+  background: rgba(31, 191, 146, 0.12);
+  border: 1px solid rgba(31, 191, 146, 0.35);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.xi-toggle:hover {
+  background: rgba(31, 191, 146, 0.24);
+}
+
+.xi-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.xi-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (min-width: 640px) {
+  .xi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.xi-team {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.xi-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.sched-preview {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+
+.sched-preview-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 4px;
+}
+
+.sched-preview-head strong {
+  font-size: 0.8rem;
+  color: var(--text-strong);
+}
+
+.sched-preview-head .muted {
+  font-size: 0.7rem;
+}
+
+.sched-preview p {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+@media (max-width: 520px) {
+  .sched-card {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sched-rail {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
 }
 
 /* ---------- Match cards ---------- */

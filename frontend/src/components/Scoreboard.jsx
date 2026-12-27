@@ -45,6 +45,14 @@ export default function Scoreboard({ match, balls, status, cached }) {
     { ...(sc.striker || {}), onStrike: true },
     { ...(sc.nonStriker || {}), onStrike: false },
   ];
+  const partnership = sc.partnership || { runs: 0, balls: 0 };
+  const fow = sc.fallOfWickets || [];
+  const recentOvers = sc.recentOvers || [];
+  const last5Runs = recentOvers.reduce((sum, o) => sum + Number(o.runs || 0), 0);
+  const last5Wickets = recentOvers.reduce((sum, o) => sum + Number(o.wickets || 0), 0);
+  const maxOverRuns = Math.max(1, ...recentOvers.map((o) => Number(o.runs || 0)));
+  const target = Number(sc.target || 0);
+  const chasePct = target > 0 ? Math.min(100, (Number(sc.runs || 0) / target) * 100) : 0;
 
   return (
     <section className="scoreboard" aria-label="Live scorecard">
@@ -110,6 +118,47 @@ export default function Scoreboard({ match, balls, status, cached }) {
         )}
       </p>
 
+      {chasing && target > 0 && (
+        <div className="chase-bar">
+          <div
+            className="chase-track"
+            role="progressbar"
+            aria-label={`${sc.battingTeam} chase progress`}
+            aria-valuemin={0}
+            aria-valuemax={target}
+            aria-valuenow={Number(sc.runs || 0)}
+          >
+            <div className="chase-fill" style={{ width: `${chasePct}%` }} />
+          </div>
+          <div className="chase-meta">
+            <span>
+              <strong>{sc.runs}</strong> of {target} to win
+            </span>
+            <span>
+              Need <strong>{sc.runsNeeded}</strong> from <strong>{sc.ballsRemaining}</strong> balls
+            </span>
+          </div>
+        </div>
+      )}
+
+      {fow.length > 0 && (
+        <div className="fow-strip" aria-label="Fall of wickets">
+          <span className="fow-title">Fall of wickets</span>
+          <div className="fow-chips">
+            {fow.map((w) => (
+              <span className="fow-chip" key={w.wicket}>
+                <strong>
+                  {w.score}/{w.wicket}
+                </strong>
+                <span>
+                  {w.batter} <span className="muted">{w.overLabel} ov</span>
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="latest-bar">
         <p className="latest-label">
           <span className="live-dot" aria-hidden="true" /> Latest ball{" "}
@@ -138,6 +187,34 @@ export default function Scoreboard({ match, balls, status, cached }) {
                   {s}
                 </span>
               ))
+            )}
+          </div>
+          <div className="pulse-row">
+            <div className="pulse-stat">
+              <span className="stat-label">Partnership</span>
+              <span className="stat-value">
+                {partnership.runs} ({partnership.balls})
+              </span>
+            </div>
+            <div className="pulse-stat">
+              <span className="stat-label">Last 5 overs</span>
+              <span className="stat-value">
+                {last5Runs}/{last5Wickets}
+              </span>
+            </div>
+            {recentOvers.length > 0 && (
+              <div className="over-bars" aria-label="Runs per over">
+                {recentOvers.map((o) => (
+                  <span
+                    key={o.over}
+                    className={`over-bar ${o.wickets > 0 ? "has-wkt" : ""}`}
+                    style={{ height: `${Math.max(4, (Number(o.runs || 0) / maxOverRuns) * 28)}px` }}
+                    title={`Over ${o.over + 1}: ${o.runs} runs, ${o.wickets} wicket${o.wickets === 1 ? "" : "s"}`}
+                  >
+                    <span className="over-bar-val">{o.runs}</span>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         </div>

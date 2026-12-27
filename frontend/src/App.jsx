@@ -57,6 +57,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState(null);
   const [reminders, setReminders] = useState(() => new Set());
   const [dueReminders, setDueReminders] = useState([]);
+  const [alertNote, setAlertNote] = useState(null);
   const [alertsOn, setAlertsOn] = useState(() => {
     try {
       return localStorage.getItem("kb_alerts") === "1";
@@ -189,8 +190,28 @@ export default function App() {
     [reminders, user]
   );
 
+  // Hide the alert message after a few seconds.
+  useEffect(() => {
+    if (!alertNote) return;
+    const t = setTimeout(() => setAlertNote(null), 7000);
+    return () => clearTimeout(t);
+  }, [alertNote]);
+
   const enableAlerts = async () => {
-    if (typeof Notification === "undefined") return;
+    if (typeof Notification === "undefined") {
+      setAlertNote({ text: "This browser does not support notifications.", tone: "warn" });
+      return;
+    }
+    if (alertsOn) {
+      setAlertsOn(false);
+      try {
+        localStorage.setItem("kb_alerts", "0");
+      } catch {
+        /* ignore */
+      }
+      setAlertNote({ text: "Alerts are off.", tone: "" });
+      return;
+    }
     let perm = Notification.permission;
     if (perm !== "granted") {
       try {
@@ -199,12 +220,36 @@ export default function App() {
         perm = "denied";
       }
     }
-    const on = perm === "granted";
-    setAlertsOn(on);
-    try {
-      localStorage.setItem("kb_alerts", on ? "1" : "0");
-    } catch {
-      /* ignore */
+    if (perm === "granted") {
+      setAlertsOn(true);
+      try {
+        localStorage.setItem("kb_alerts", "1");
+      } catch {
+        /* ignore */
+      }
+      setAlertNote({ text: "Alerts are on. You will get wicket alerts and match reminders.", tone: "success" });
+      try {
+        new Notification("Alerts are on 🏏", {
+          body: "You will get wicket alerts and match reminders.",
+          icon: "/favicon.svg",
+        });
+      } catch {
+        /* ignore */
+      }
+    } else if (perm === "denied") {
+      // Browser notifications are blocked. Alerts still show inside the page.
+      setAlertsOn(true);
+      try {
+        localStorage.setItem("kb_alerts", "1");
+      } catch {
+        /* ignore */
+      }
+      setAlertNote({
+        text: "Page alerts are on. Wicket alerts and reminders show at the top of the page. Browser notifications are blocked in your browser settings.",
+        tone: "" ,
+      });
+    } else {
+      setAlertNote({ text: "You did not allow notifications. Click the bell again and choose Allow.", tone: "warn" });
     }
   };
 
@@ -325,6 +370,14 @@ export default function App() {
       </header>
 
       <main id="main" className="container">
+        {alertNote && (
+          <div className={`notice ${alertNote.tone} alert-note`} role="status">
+            <span>🔔 {alertNote.text}</span>
+            <button type="button" className="link-btn" onClick={() => setAlertNote(null)}>
+              Close
+            </button>
+          </div>
+        )}
         {dueReminders.length > 0 && (
           <div className="notice warn reminder-banner" role="status">
             <span>

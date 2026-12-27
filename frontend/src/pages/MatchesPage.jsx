@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { formatWhen } from "../format";
+import { formatDay, formatTimeOnly, formatWhen, startsIn } from "../format";
 
 const TABS = [
   { key: "live", label: "Live" },
@@ -97,6 +97,65 @@ function MatchCard({ match, user, hasReminder, onToggleReminder }) {
   );
 }
 
+function ProbableXI({ xi }) {
+  const [open, setOpen] = useState(false);
+  if (!xi || xi.length === 0) return null;
+  return (
+    <div className="sched-xi">
+      <button type="button" className="xi-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? "−" : "+"}</span> Probable XI
+      </button>
+      {open && (
+        <div className="xi-grid">
+          {xi.map((team) => (
+            <div key={team.team}>
+              <p className="xi-team">{team.team}</p>
+              <ol className="xi-list">
+                {team.players.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UpcomingCard({ match, user, hasReminder, onToggleReminder }) {
+  const a = match.teams?.a?.name;
+  const b = match.teams?.b?.name;
+  return (
+    <article className="sched-card">
+      <div className="sched-rail">
+        <p className="sched-time">{formatTimeOnly(match.startTime)}</p>
+        <span className="sched-chip">{startsIn(match.startTime)}</span>
+        <RemindButton match={match} hasReminder={hasReminder} user={user} onToggleReminder={onToggleReminder} />
+      </div>
+      <div className="sched-main">
+        <p className="sched-series">
+          {match.series || match.name} · {match.matchType}
+        </p>
+        <h4 className="sched-title">
+          {a} <span className="sched-vs">vs</span> {b}
+        </h4>
+        <p className="sched-venue">{match.venue}</p>
+        <ProbableXI xi={match.probableXI} />
+        {match.preview && (
+          <div className="sched-preview">
+            <div className="sched-preview-head">
+              <strong>Match preview</strong>
+              <span className="muted">Data preview · stored facts</span>
+            </div>
+            <p>{match.preview}</p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export default function MatchesPage({ initialTab = "live", user, reminders, onToggleReminder }) {
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState("");
@@ -128,13 +187,31 @@ export default function MatchesPage({ initialTab = "live", user, reminders, onTo
 
   const shown = (matches || []).filter((m) => statusKey(m) === tab);
   const reminderSet = reminders || new Set();
+  const isUpcoming = tab === "upcoming";
+
+  // Group upcoming fixtures by day.
+  const dayGroups = [];
+  if (isUpcoming) {
+    for (const m of shown) {
+      const day = formatDay(m.startTime) || "Date to be confirmed";
+      let g = dayGroups.find((x) => x.day === day);
+      if (!g) {
+        g = { day, items: [] };
+        dayGroups.push(g);
+      }
+      g.items.push(m);
+    }
+  }
 
   return (
     <div className="page">
       <div className="page-head">
         <div>
-          <p className="sb-eyebrow">Matches</p>
-          <h2 className="page-title">Live Cricket Score</h2>
+          <p className="sb-eyebrow">{isUpcoming ? "Schedule" : "Matches"}</p>
+          <h2 className="page-title">{isUpcoming ? "Upcoming schedule" : "Live Cricket Score"}</h2>
+          {isUpcoming && (
+            <p className="muted">All upcoming fixtures, grouped by date, with start times and venues.</p>
+          )}
         </div>
         <button type="button" className="btn ghost small-btn" onClick={load}>
           Refresh
@@ -175,6 +252,25 @@ export default function MatchesPage({ initialTab = "live", user, reminders, onTo
             🏏
           </span>
           <p>No {tab === "recent" ? "recent" : tab} matches right now.</p>
+        </div>
+      ) : isUpcoming ? (
+        <div className="sched-list">
+          {dayGroups.map((g) => (
+            <section key={g.day} className="sched-day">
+              <h3 className="sched-day-title">{g.day}</h3>
+              <div className="sched-day-items">
+                {g.items.map((m) => (
+                  <UpcomingCard
+                    key={m.id}
+                    match={m}
+                    user={user}
+                    hasReminder={reminderSet.has(m.id)}
+                    onToggleReminder={onToggleReminder}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="match-list">

@@ -214,6 +214,38 @@ Status is based on the automated tests below and on manual API checks.
 
 ---
 
+## Deployment (Render, one web service)
+
+The backend serves the built frontend from `frontend/dist`, so one service runs the whole app on the same origin (REST + WebSocket).
+
+1. Push this folder to a public GitHub repository (never commit `backend/.env`; use `backend/.env.example` as the list of variables).
+2. On Render: **New → Web Service**, connect the repository.
+   - Root directory: repository root (the folder with `backend/` and `frontend/`).
+   - Build command: `pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build`
+   - Start command: `cd backend && python -m uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - Health check path: `/api/health`
+3. Environment variables on Render: `JWT_SECRET` (long random string), `LLM_PROVIDER`, `LLM_API_KEY` (optional), `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional overrides), `DB_PATH=/var/data/krikbuzz_live.db` with a persistent disk mounted at `/var/data` if matches must survive restarts.
+4. Open the service URL. The demo match starts automatically and loops forever.
+
+Notes: `frontend/dist` is in `.gitignore`, so the build runs on Render. Without `LLM_API_KEY` every AI feature still works from stored data. Set `SIM_INTERVAL_SECONDS=2.5` (default) to keep the ball rate under 3 seconds.
+
+---
+
+## AI usage log
+
+| Feature | Model / provider | Input sent | Guardrail | Fallback when no key or error |
+| --- | --- | --- | --- | --- |
+| Ball commentary | `LLM_MODEL` (default Groq `qwen/qwen3.8-27b`; OpenRouter / Gemini / OpenAI-compatible also supported) | Only the ball fields JSON (batter, bowler, over label, runs, extras, wicket) | One line, word limit, every number must exist in the ball JSON; runs after the ball is already broadcast | Deterministic rule commentary from the same ball fields |
+| Ask the match | Same LLM | The question plus the facts JSON from `stats.build_facts()` | Must reply `NOT_IN_DATA` if facts lack the answer; any number not in the facts rejects the answer | Rule answers for known intents; otherwise a refusal that says the data does not hold the answer |
+| Chat moderation | Same LLM | The chat message only | Rules run first and block abuse with `422`; LLM is a second opinion, 3 s timeout, fails open to rules | Rules decide |
+| Innings summary (G2) | Same LLM | Innings facts JSON | Summary plus exactly 3 highlights; same number check | Rule-built summary and highlights |
+
+LLM calls use `httpx` with short timeouts (3–8 s) and never block the live feed, chat writes or the simulator. LLM commentary is throttled (about one rewrite every 6 s) to stay inside the Groq free-tier limit (10 requests per minute). If the provider returns `429`, the rule commentary stays.
+
+The LLM key is read from `backend/.env` or the process environment (`LLM_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `GEMINI_API_KEY`). It is never sent to the browser and never committed.
+
+---
+
 ## Tests
 
 ```bash

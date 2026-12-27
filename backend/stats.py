@@ -101,6 +101,8 @@ def initial_scorecard() -> dict:
         "bowler": {"name": TEAM_B["bowlers"][0], "wickets": 0, "runs": 0, "overs": "0.0"},
         "thisOver": [],
         "partnership": {"runs": 0, "balls": 0},
+        "fallOfWickets": [],
+        "recentOvers": [],
         "inningsEnded": False,
         "matchEnded": False,
     }
@@ -195,6 +197,45 @@ def match_payload(match: dict, detail: bool = False) -> dict:
             for s in summaries
         ]
     return payload
+
+
+def add_upcoming_extras(items: list[dict]) -> list[dict]:
+    """Add a probable XI and a preview built from stored facts to upcoming matches."""
+    completed = [m for m in items if m.get("status") == "completed"]
+    for m in items:
+        if m.get("status") != "upcoming":
+            continue
+        a = m["teams"]["a"]["name"]
+        b = m["teams"]["b"]["name"]
+        xi = []
+        for name in (a, b):
+            team = TEAMS.get(name)
+            if team:
+                xi.append({"team": name, "short": team["short"], "players": team["players"][:11]})
+        m["probableXI"] = xi
+        wins = {a: 0, b: 0}
+        played = 0
+        for c in completed:
+            ca, cb = c["teams"]["a"]["name"], c["teams"]["b"]["name"]
+            if {ca, cb} != {a, b}:
+                continue
+            played += 1
+            result = c.get("result") or ""
+            if result.startswith(a):
+                wins[a] += 1
+            elif result.startswith(b):
+                wins[b] += 1
+        series = m.get("series") or "this series"
+        text = f"{a} play {b} in the {series} at {m['venue']}. It is a {m.get('matchType') or 'T20'} match."
+        if played:
+            s_played = "result" if played == 1 else "results"
+            s_a = "win" if wins[a] == 1 else "wins"
+            s_b = "win" if wins[b] == 1 else "wins"
+            text += f" In {played} stored {s_played} between these teams, {a} have {wins[a]} {s_a} and {b} have {wins[b]} {s_b}."
+        else:
+            text += " No stored results between these teams yet."
+        m["preview"] = text
+    return items
 
 
 def player_bio(name: str, team: str, role: str) -> str:

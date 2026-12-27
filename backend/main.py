@@ -398,7 +398,7 @@ def list_matches(status: Optional[str] = None):
     live = [m for m in items if m["status"] == "live"]
     upcoming = sorted([m for m in items if m["status"] == "upcoming"], key=lambda m: m.get("startTime") or "")
     completed = sorted([m for m in items if m["status"] == "completed"], key=lambda m: m.get("startTime") or "", reverse=True)
-    return live + upcoming + completed
+    return stats.add_upcoming_extras(live + upcoming + completed)
 
 
 @app.get("/api/players")

@@ -17,6 +17,37 @@ export function formatWhen(iso) {
   return `${day} • ${time}`;
 }
 
+export function startsIn(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const diff = d.getTime() - Date.now();
+  if (diff <= 0) return "Starting soon";
+  const mins = Math.floor(diff / 60000);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  const rem = mins % 60;
+  if (days > 0) return `Starts in ${days}d ${hours}h`;
+  if (hours > 0) return `Starts in ${hours}h ${rem}m`;
+  return `Starts in ${Math.max(rem, 1)}m`;
+}
+
+export function formatDay(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const wd = d.toLocaleDateString("en-GB", { weekday: "short" });
+  const rest = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return `${wd}, ${rest}`;
+}
+
+export function formatTimeOnly(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export function startsSoon(iso, windowMinutes = 10) {
   if (!iso) return false;
   const d = new Date(iso);

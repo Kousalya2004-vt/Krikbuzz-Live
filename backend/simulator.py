@@ -339,6 +339,8 @@ class Simulator:
                 ),
             )
 
+        stats.note_seq(self.match_id, seq)
+
         event = {
             "type": "ball",
             "seq": seq,

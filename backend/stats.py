@@ -47,12 +47,38 @@ def balls_since(match_id: str, since: int):
     return [dict(r) for r in rows]
 
 
+# In-memory hints used only on the hot WebSocket connect path, so a burst of
+# new fans does not queue behind the small database pool.
+_MATCH_CACHE: set[str] = set()
+_SEQ_CACHE: dict[str, int] = {}
+
+
+def match_exists(match_id: str) -> bool:
+    if match_id in _MATCH_CACHE:
+        return True
+    with session() as conn:
+        row = conn.execute("SELECT 1 FROM matches WHERE id=?", (match_id,)).fetchone()
+    if row is not None:
+        _MATCH_CACHE.add(match_id)
+    return row is not None
+
+
+def note_seq(match_id: str, seq: int) -> None:
+    if seq > _SEQ_CACHE.get(match_id, 0):
+        _SEQ_CACHE[match_id] = seq
+
+
 def last_seq(match_id: str) -> int:
+    cached = _SEQ_CACHE.get(match_id)
+    if cached is not None:
+        return cached
     with session() as conn:
         row = conn.execute(
             "SELECT COALESCE(MAX(seq), 0) AS m FROM balls WHERE match_id=?", (match_id,)
         ).fetchone()
-    return int(row["m"] or 0)
+    value = int(row["m"] or 0)
+    _SEQ_CACHE[match_id] = value
+    return value
 
 
 def row_to_event(row) -> dict:

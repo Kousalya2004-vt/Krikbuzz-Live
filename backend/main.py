@@ -714,8 +714,7 @@ async def ws_endpoint(websocket: WebSocket):
 
     # Subscribe BEFORE any lookup so no ball can slip between replay and live.
     queue = hub.subscribe(match_id)
-    match = await asyncio.to_thread(stats.get_match, match_id)
-    if not match:
+    if not await asyncio.to_thread(stats.match_exists, match_id):
         hub.unsubscribe(match_id, queue)
         await websocket.send_text(json.dumps({"type": "error", "message": "Match not found"}))
         await websocket.close(code=4404)
